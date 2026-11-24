@@ -3,7 +3,7 @@
 # with subscriber imsi-208930000000001 added in the web console.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-sudo ip netns list | grep -q '^ue1' || sudo ip netns add ue1
+sudo ip netns list | grep -qw '^ue1' || sudo ip netns add ue1
 sudo "$ROOT/build/ran/apps/gnb/gnb" -c "$ROOT/configs/zmq-e2e/gnb_zmq.yml" &
 GNB=$!
 trap 'sudo kill $GNB 2>/dev/null' EXIT

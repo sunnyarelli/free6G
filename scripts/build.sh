@@ -14,7 +14,7 @@ build_ran()  { cmake -S "$ROOT/6g-ran" -B "$ROOT/build/ran" -DENABLE_ZEROMQ=ON -
                cmake --build "$ROOT/build/ran" -j"$JOBS" --target gnb; }
 build_ue()   { cmake -S "$ROOT/6g-ue" -B "$ROOT/build/ue" -DENABLE_ZEROMQ=ON -DCMAKE_BUILD_TYPE=Release
                cmake --build "$ROOT/build/ue" -j"$JOBS" --target srsue; }
-build_sim()  { make -C "$ROOT/6g-sim" -j"$JOBS"; }
+build_sim()  { make -C "$ROOT/6g-sim" build JOBS="$JOBS"; }
 
 case "${1:-all}" in
   core)  build_core ;;
