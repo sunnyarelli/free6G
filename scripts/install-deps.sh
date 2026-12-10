@@ -20,6 +20,7 @@ have_go="$(command -v go >/dev/null && go env GOVERSION | sed 's/^go//' || true)
 if [ -z "$have_go" ] || [ "$(printf '%s\n' "$GO_VERSION" "$have_go" | sort -V | head -n1)" != "$GO_VERSION" ]; then
   wget -q "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" -O /tmp/go.tgz
   sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf /tmp/go.tgz
+  # shellcheck disable=SC2016  # $PATH is meant to be written literally into ~/.bashrc
   grep -qs '/usr/local/go/bin' ~/.bashrc || echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.bashrc
   echo "Go ${GO_VERSION} installed; run: export PATH=\$PATH:/usr/local/go/bin"
 fi

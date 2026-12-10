@@ -1,0 +1,28 @@
+name: CI
+
+# Checks the top-level glue (scripts, configs). The component stacks keep their own build systems
+# and are not built here.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  scripts-and-configs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: ShellCheck the top-level scripts
+        run: |
+          sudo apt-get install -y shellcheck
+          shellcheck scripts/*.sh
+      - name: Scripts are executable
+        run: |
+          for f in scripts/*.sh; do [ -x "$f" ] || { echo "$f is not executable"; exit 1; }; done
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: YAML configs parse
+        run: |
+          pip install pyyaml
+          python -c "import glob, yaml; [yaml.safe_load(open(f)) for f in glob.glob('configs/**/*.y*ml', recursive=True)]"
