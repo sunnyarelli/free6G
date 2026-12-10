@@ -16,7 +16,8 @@ sudo apt-get install -y \
 command -v mongod >/dev/null || echo "WARNING: MongoDB not found - install it from https://www.mongodb.com/docs/manual/administration/install-on-linux/"
 
 # Install Go unless the installed version is already GO_VERSION or newer.
-have_go="$(command -v go >/dev/null && go env GOVERSION | sed 's/^go//' || true)"
+have_go=""
+if command -v go >/dev/null; then have_go="$(go env GOVERSION | sed 's/^go//')" || have_go=""; fi
 if [ -z "$have_go" ] || [ "$(printf '%s\n' "$GO_VERSION" "$have_go" | sort -V | head -n1)" != "$GO_VERSION" ]; then
   wget -q "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" -O /tmp/go.tgz
   sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf /tmp/go.tgz

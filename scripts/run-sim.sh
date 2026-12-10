@@ -2,8 +2,9 @@
 # Start the simulated gNB + UE against the core (quickest end-to-end check).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-[ -x "$ROOT/6g-sim/build/nr-gnb" ] && [ -x "$ROOT/6g-sim/build/nr-ue" ] \
-  || { echo "6g-sim is not built - run: make sim" >&2; exit 1; }
+if [ ! -x "$ROOT/6g-sim/build/nr-gnb" ] || [ ! -x "$ROOT/6g-sim/build/nr-ue" ]; then
+  echo "6g-sim is not built - run: make sim" >&2; exit 1
+fi
 "$ROOT/6g-sim/build/nr-gnb" -c "$ROOT/configs/sim/gnb.yaml" &
 GNB=$!
 trap 'kill $GNB 2>/dev/null' EXIT
