@@ -32,12 +32,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Installed first: the dependency script removes the apt package lists when it finishes.
+      - name: Install ccache
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ccache
+
       # The script is stored without the executable bit, so it is run through bash.
       - name: Install build dependencies
         run: sudo bash docker/scripts/install_dependencies.sh build
-
-      - name: Install ccache
-        run: sudo apt-get install -y --no-install-recommends ccache
 
       - name: Restore compiler cache
         uses: actions/cache@v4
