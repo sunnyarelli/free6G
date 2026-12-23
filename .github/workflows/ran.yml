@@ -32,8 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # The script is stored without the executable bit, so it is run through bash.
       - name: Install build dependencies
-        run: sudo docker/scripts/install_dependencies.sh build
+        run: sudo bash docker/scripts/install_dependencies.sh build
 
       - name: Install ccache
         run: sudo apt-get install -y --no-install-recommends ccache
@@ -76,4 +77,4 @@ jobs:
 
       - name: Show compiler cache statistics
         if: always()
-        run: ccache --show-stats
+        run: ccache --show-stats || true
