@@ -41,6 +41,9 @@ struct ue_cell_res_config {
   std::optional<csi_meas_config> csi_meas_cfg;
   /// Timing Advance Group ID to which this cell belongs to.
   time_alignment_group::id_t tag_id{0};
+  /// Cell DTX/DRX pattern signalled to the UE in \c cellDTX-DRX-Config-r18. Empty if the UE was not configured with
+  /// one.
+  std::optional<cell_dtx_drx_config> cell_dtx_drx;
 
   /// Resets the payload for reuse from the pool. The reference counter is intentionally left untouched.
   void clear()
@@ -53,6 +56,7 @@ struct ue_cell_res_config {
     pusch_serv_cell_cfg.reset();
     csi_meas_cfg.reset();
     tag_id = time_alignment_group::id_t{0};
+    cell_dtx_drx.reset();
   }
 
   /// Determines whether any UE is currently using this config.

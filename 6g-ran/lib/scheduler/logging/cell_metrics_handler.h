@@ -141,6 +141,8 @@ class cell_metrics_handler final : public sched_metrics_ue_configurator
     unsigned nof_dl_slots = 0;
     // Number of uplink slots.
     unsigned nof_ul_slots = 0;
+    // Number of slots in the Non-Active Period of the cell DTX/DRX pattern.
+    unsigned nof_cell_dtx_drx_non_active_slots = 0;
     // Sum of UE PDSCH grants.
     unsigned nof_ue_pdsch_grants = 0;
     // Sum of UE PUSCH grants.

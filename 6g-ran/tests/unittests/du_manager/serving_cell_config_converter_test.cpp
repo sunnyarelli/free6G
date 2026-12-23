@@ -1608,3 +1608,107 @@ TEST(serving_cell_config_converter_test, handover_to_a_terrestrial_cell_carries_
   ASSERT_TRUE(recfg_with_sync.sp_cell_cfg_common_present);
   ASSERT_FALSE(recfg_with_sync.sp_cell_cfg_common.ntn_cfg_r17.is_present());
 }
+
+static cell_dtx_drx_config make_test_cell_dtx_drx_config()
+{
+  cell_dtx_drx_config cfg;
+  cfg.type         = cell_dtx_drx_type::dtx;
+  cfg.cycle        = std::chrono::milliseconds{160};
+  cfg.start_offset = std::chrono::milliseconds{37};
+  cfg.on_duration  = std::chrono::milliseconds{20};
+  cfg.slot_offset  = cell_dtx_drx_duration{12};
+  cfg.activated    = true;
+  return cfg;
+}
+
+TEST(serving_cell_config_converter_test, cell_dtx_drx_config_is_signalled_on_setup)
+{
+  using namespace asn1::rrc_nr;
+
+  const odu::du_ue_resource_config src_cfg  = make_initial_du_ue_resource_config();
+  odu::du_ue_resource_config       dest_cfg = src_cfg;
+
+  dest_cfg.cell_group.cells.at(SERVING_PCELL_IDX).serv_cell_cfg.cell_dtx_drx = make_test_cell_dtx_drx_config();
+
+  cell_group_cfg_s rrc_cell_grp_cfg;
+  odu::calculate_cell_group_config_diff(rrc_cell_grp_cfg, src_cfg, dest_cfg);
+
+  ASSERT_TRUE(rrc_cell_grp_cfg.sp_cell_cfg_present);
+  ASSERT_TRUE(rrc_cell_grp_cfg.sp_cell_cfg.sp_cell_cfg_ded_present);
+  const serving_cell_cfg_s& serv_cell = rrc_cell_grp_cfg.sp_cell_cfg.sp_cell_cfg_ded;
+  ASSERT_TRUE(serv_cell.ext);
+  ASSERT_TRUE(serv_cell.cell_dtx_drx_cfg_r18.is_present());
+  ASSERT_TRUE(serv_cell.cell_dtx_drx_cfg_r18->is_setup());
+
+  const cell_dtx_drx_cfg_r18_s& asn1_cfg = serv_cell.cell_dtx_drx_cfg_r18->setup();
+  ASSERT_EQ(asn1_cfg.cell_dtx_drx_on_dur_timer_r18.type().value,
+            cell_dtx_drx_cfg_r18_s::cell_dtx_drx_on_dur_timer_r18_c_::types_opts::milli_seconds);
+  ASSERT_EQ(asn1_cfg.cell_dtx_drx_on_dur_timer_r18.milli_seconds().to_number(), 20U);
+  ASSERT_EQ(asn1_cfg.cell_dtx_drx_cycle_start_offset_r18.type().value,
+            cell_dtx_drx_cfg_r18_s::cell_dtx_drx_cycle_start_offset_r18_c_::types_opts::ms160);
+  ASSERT_EQ(asn1_cfg.cell_dtx_drx_cycle_start_offset_r18.ms160(), 37U);
+  ASSERT_EQ(asn1_cfg.cell_dtx_drx_slot_offset_r18, 12U);
+  ASSERT_EQ(asn1_cfg.cell_dtx_drx_cfg_type_r18.value, cell_dtx_drx_cfg_r18_s::cell_dtx_drx_cfg_type_r18_opts::dtx);
+  ASSERT_TRUE(asn1_cfg.cell_dtx_drx_activation_status_r18_present);
+  ASSERT_EQ(asn1_cfg.cell_dtx_drx_activation_status_r18.value,
+            cell_dtx_drx_cfg_r18_s::cell_dtx_drx_activation_status_r18_opts::activ);
+
+  // The CellGroupConfig must still encode.
+  byte_buffer   buf;
+  asn1::bit_ref bref{buf};
+  ASSERT_EQ(rrc_cell_grp_cfg.pack(bref), asn1::OCUDUASN_SUCCESS);
+}
+
+TEST(serving_cell_config_converter_test, sub_millisecond_cell_dtx_drx_on_duration)
+{
+  using namespace asn1::rrc_nr;
+
+  const odu::du_ue_resource_config src_cfg  = make_initial_du_ue_resource_config();
+  odu::du_ue_resource_config       dest_cfg = src_cfg;
+  cell_dtx_drx_config              cfg      = make_test_cell_dtx_drx_config();
+  cfg.type                                  = cell_dtx_drx_type::dtx_drx;
+  cfg.on_duration                           = cell_dtx_drx_duration{20};
+  cfg.activated                             = false;
+
+  dest_cfg.cell_group.cells.at(SERVING_PCELL_IDX).serv_cell_cfg.cell_dtx_drx = cfg;
+
+  cell_group_cfg_s rrc_cell_grp_cfg;
+  odu::calculate_cell_group_config_diff(rrc_cell_grp_cfg, src_cfg, dest_cfg);
+
+  const cell_dtx_drx_cfg_r18_s& asn1_cfg = rrc_cell_grp_cfg.sp_cell_cfg.sp_cell_cfg_ded.cell_dtx_drx_cfg_r18->setup();
+  ASSERT_EQ(asn1_cfg.cell_dtx_drx_on_dur_timer_r18.type().value,
+            cell_dtx_drx_cfg_r18_s::cell_dtx_drx_on_dur_timer_r18_c_::types_opts::sub_milli_seconds);
+  ASSERT_EQ(asn1_cfg.cell_dtx_drx_on_dur_timer_r18.sub_milli_seconds(), 20U);
+  ASSERT_EQ(asn1_cfg.cell_dtx_drx_cfg_type_r18.value, cell_dtx_drx_cfg_r18_s::cell_dtx_drx_cfg_type_r18_opts::dtxdrx);
+  ASSERT_EQ(asn1_cfg.cell_dtx_drx_activation_status_r18.value,
+            cell_dtx_drx_cfg_r18_s::cell_dtx_drx_activation_status_r18_opts::deactiv);
+}
+
+TEST(serving_cell_config_converter_test, unchanged_cell_dtx_drx_config_is_not_resignalled)
+{
+  odu::du_ue_resource_config src_cfg = make_initial_du_ue_resource_config();
+
+  src_cfg.cell_group.cells.at(SERVING_PCELL_IDX).serv_cell_cfg.cell_dtx_drx = make_test_cell_dtx_drx_config();
+  const odu::du_ue_resource_config dest_cfg                                 = src_cfg;
+
+  asn1::rrc_nr::cell_group_cfg_s rrc_cell_grp_cfg;
+  odu::calculate_cell_group_config_diff(rrc_cell_grp_cfg, src_cfg, dest_cfg);
+
+  ASSERT_FALSE(rrc_cell_grp_cfg.sp_cell_cfg.sp_cell_cfg_ded.cell_dtx_drx_cfg_r18.is_present());
+}
+
+TEST(serving_cell_config_converter_test, removed_cell_dtx_drx_config_is_released)
+{
+  odu::du_ue_resource_config src_cfg = make_initial_du_ue_resource_config();
+
+  src_cfg.cell_group.cells.at(SERVING_PCELL_IDX).serv_cell_cfg.cell_dtx_drx = make_test_cell_dtx_drx_config();
+  const odu::du_ue_resource_config dest_cfg                                 = make_initial_du_ue_resource_config();
+
+  asn1::rrc_nr::cell_group_cfg_s rrc_cell_grp_cfg;
+  odu::calculate_cell_group_config_diff(rrc_cell_grp_cfg, src_cfg, dest_cfg);
+
+  ASSERT_TRUE(rrc_cell_grp_cfg.sp_cell_cfg.sp_cell_cfg_ded_present);
+  const auto& serv_cell = rrc_cell_grp_cfg.sp_cell_cfg.sp_cell_cfg_ded;
+  ASSERT_TRUE(serv_cell.cell_dtx_drx_cfg_r18.is_present());
+  ASSERT_EQ(serv_cell.cell_dtx_drx_cfg_r18->type(), asn1::setup_release_opts::release);
+}

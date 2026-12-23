@@ -467,6 +467,7 @@ void cell_metrics_handler::report_metrics()
   next_report->nof_prbs                           = cell_cfg.nof_dl_prbs; // TODO: to be removed from the report.
   next_report->nof_dl_slots                       = data.nof_dl_slots;
   next_report->nof_ul_slots                       = data.nof_ul_slots;
+  next_report->nof_cell_dtx_drx_non_active_slots  = data.nof_cell_dtx_drx_non_active_slots;
   next_report->total_prach_preambles              = data.total_prach_preambles;
   next_report->two_step_prachs_detected           = data.two_step_prachs_detected;
   next_report->dl_grants_count                    = data.nof_ue_pdsch_grants;
@@ -612,6 +613,12 @@ void cell_metrics_handler::handle_slot_result(slot_point_extended       sl_tx,
   // Count DL and UL slots.
   data.nof_dl_slots += dl_result.nof_dl_symbols() > 0;
   data.nof_ul_slots += ul_result.nof_ul_symbols() > 0;
+
+  // Count slots in the Non-Active Period of the cell DTX/DRX pattern.
+  if (cell_cfg.params.cell_dtx_drx.has_value() and cell_cfg.params.cell_dtx_drx->activated and
+      not cell_dtx_drx_helper::is_in_active_period(*cell_cfg.params.cell_dtx_drx, last_slot_tx.without_hyper_sfn())) {
+    ++data.nof_cell_dtx_drx_non_active_slots;
+  }
 
   // Process latency.
   data.decision_latency_sum += slot_decision_latency;

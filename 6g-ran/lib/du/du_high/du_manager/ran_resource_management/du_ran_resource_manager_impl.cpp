@@ -197,6 +197,30 @@ static void update_tar_config(cell_group_config&           cell_grp_cfg,
   cell_grp_cfg.mcg_cfg.tar_cfg.emplace(tar);
 }
 
+/// \brief Configures cellDTX-DRX-Config-r18 in each serving cell of the UE (TS 38.331, ServingCellConfig).
+///
+/// A cell configured with a cell DTX/DRX pattern signals it only to a UE that declares nes-CellDTX-DRX-r18 for the
+/// cell band with a type covering the pattern. Other UEs keep being scheduled without the Active Period restriction.
+static void update_cell_dtx_drx_config(cell_group_config&           cell_grp_cfg,
+                                       span<const du_cell_config>   cell_cfg_list,
+                                       const ue_capability_summary& ue_caps)
+{
+  for (auto cell_entry : cell_grp_cfg.cells) {
+    serving_cell_config&  serv_cell = cell_entry.second.serv_cell_cfg;
+    const du_cell_config& cell_cfg  = cell_cfg_list[serv_cell.cell_index];
+    serv_cell.cell_dtx_drx.reset();
+
+    if (not cell_cfg.ran.cell_dtx_drx.has_value()) {
+      continue;
+    }
+    const auto band_it = ue_caps.bands.find(cell_cfg.ran.dl_carrier.band);
+    if (band_it == ue_caps.bands.end() or not band_it->second.supports_cell_dtx_drx(cell_cfg.ran.cell_dtx_drx->type)) {
+      continue;
+    }
+    serv_cell.cell_dtx_drx = cell_cfg.ran.cell_dtx_drx;
+  }
+}
+
 unsigned du_ran_resource_manager_impl::get_max_nof_established_ue_contexts(du_cell_index_t cell_index) const
 {
   return cell_ue_ctxts[cell_index].max_nof_established;
@@ -366,6 +390,7 @@ du_ran_resource_manager_impl::update_context(du_ue_index_t                      
       pucch_res_mng.update_resources(ue_mcg.cell_group.cells.at(SERVING_PCELL_IDX), *u.ue_cap_manager.summary());
     }
     update_tar_config(ue_mcg.cell_group, cell_cfg_list, *u.ue_cap_manager.summary(), ue_index, logger);
+    update_cell_dtx_drx_config(ue_mcg.cell_group, cell_cfg_list, *u.ue_cap_manager.summary());
     ue_mcg.ue_specific_koffset_supported =
         supports_ue_specific_koffset(ue_mcg.cell_group, cell_cfg_list, *u.ue_cap_manager.summary());
     csi_res_mng.update_resources(ue_mcg.cell_group, *u.ue_cap_manager.summary(), ue_index);

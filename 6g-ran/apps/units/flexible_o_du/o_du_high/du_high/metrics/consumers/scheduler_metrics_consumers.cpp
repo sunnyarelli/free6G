@@ -239,6 +239,12 @@ void scheduler_cell_metrics_consumer_log::handle_metric(const scheduler_metrics_
         cell.nof_failed_pdsch_allocs_late_harqs,
         cell.nof_failed_pusch_allocs_late_harqs,
         cell.pucch_tot_rb_usage_avg);
+    if (cell.nof_cell_dtx_drx_non_active_slots > 0 and cell.nof_slots > 0) {
+      fmt::format_to(std::back_inserter(buffer),
+                     " cell_dtx_drx_non_active_slots={} ({:.1f}%)",
+                     cell.nof_cell_dtx_drx_non_active_slots,
+                     100.0 * cell.nof_cell_dtx_drx_non_active_slots / cell.nof_slots);
+    }
     if (not cell.pusch_prbs_used_per_tdd_slot_idx.empty()) {
       fmt::format_to(
           std::back_inserter(buffer),

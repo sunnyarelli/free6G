@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "ocudu/ran/cell_dtx_drx_config.h"
 #include "ocudu/ran/configured_grant/cg_configuration.h"
 #include "ocudu/ran/csi_rs/csi_meas_config.h"
 #include "ocudu/ran/dmrs/dmrs_downlink_config.h"
@@ -324,12 +325,14 @@ struct serving_cell_config {
   std::optional<csi_meas_config> csi_meas_cfg;
   /// Timing Advance Group ID to which this cell belongs to.
   time_alignment_group::id_t tag_id{0};
+  /// \c cellDTX-DRX-Config-r18. Only set for UEs that support the configured cell DTX/DRX type.
+  std::optional<cell_dtx_drx_config> cell_dtx_drx;
 
   bool operator==(const serving_cell_config& other) const
   {
     return cell_index == other.cell_index and init_dl_bwp == other.init_dl_bwp and dl_bwps == other.dl_bwps and
            ul_config == other.ul_config and pdsch_serv_cell_cfg == other.pdsch_serv_cell_cfg and
-           csi_meas_cfg == other.csi_meas_cfg and tag_id == other.tag_id;
+           csi_meas_cfg == other.csi_meas_cfg and tag_id == other.tag_id and cell_dtx_drx == other.cell_dtx_drx;
   }
 };
 

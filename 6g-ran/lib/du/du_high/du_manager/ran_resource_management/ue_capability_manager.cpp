@@ -284,6 +284,22 @@ expected<ue_capability_summary, std::string> odu::decode_ue_nr_cap_container(con
     band_cap.pusch_rep_type_a_avail_slot_supported = band.pusch_type_a_repeats_avail_slot_r17_present;
     band_cap.pusch_qam256_supported                = band.pusch_256_qam_present;
     band_cap.pucch_repeat_f0_2_r17_supported       = band.pucch_repeat_f0_2_r17_present;
+    if (band.nes_cell_dtx_drx_r18_present) {
+      using nes_opts = asn1::rrc_nr::band_nr_s::nes_cell_dtx_drx_r18_opts;
+      switch (band.nes_cell_dtx_drx_r18.value) {
+        case nes_opts::cell_dt_xonly:
+          band_cap.nes_cell_dtx_drx = cell_dtx_drx_type::dtx;
+          break;
+        case nes_opts::cell_dr_xonly:
+          band_cap.nes_cell_dtx_drx = cell_dtx_drx_type::drx;
+          break;
+        case nes_opts::both:
+          band_cap.nes_cell_dtx_drx = cell_dtx_drx_type::dtx_drx;
+          break;
+        default:
+          break;
+      }
+    }
 
     // Emplace the band capability in the map.
     ue_caps.bands.emplace(static_cast<nr_band>(band.band_nr), band_cap);

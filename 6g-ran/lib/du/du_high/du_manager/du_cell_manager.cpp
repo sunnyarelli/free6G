@@ -70,6 +70,25 @@ void du_cell_manager::add_cell(const du_cell_config& cell_cfg)
     report_error("ERROR: Invalid DU Cell Configuration. Cause: {}.\n", ret.error());
   }
 
+  if (cell_cfg.ran.cell_dtx_drx.has_value()) {
+    const cell_dtx_drx_config&   pattern      = *cell_cfg.ran.cell_dtx_drx;
+    static constexpr const char* type_names[] = {"cell DTX", "cell DRX", "cell DTX and DRX"};
+    const double                 active_ratio =
+        cell_dtx_drx_helper::active_slot_ratio(pattern, cell_cfg.ran.dl_cfg_common.init_dl_bwp.generic_params.scs);
+    logger.info("pci={}: {} configured with cycle={}ms start_offset={}ms on_duration={}/32ms slot_offset={}/32ms "
+                "activated={}. The Active Period covers {:.1f}% of the slots, so capable UEs get no UE-specific "
+                "scheduling in the remaining {:.1f}%",
+                cell_cfg.ran.pci,
+                type_names[static_cast<unsigned>(pattern.type)],
+                pattern.cycle.count(),
+                pattern.start_offset.count(),
+                pattern.on_duration.count(),
+                pattern.slot_offset.count(),
+                pattern.activated,
+                100.0 * active_ratio,
+                100.0 * (1.0 - active_ratio));
+  }
+
   // Generate system information.
   std::vector<bcch_dl_sch_payload_type> bcch_msgs = asn1_packer::pack_all_bcch_dl_sch_msgs(cell_cfg);
 

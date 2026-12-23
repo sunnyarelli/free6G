@@ -86,5 +86,6 @@ free6G/
 | AI/ML air interface (CSI compression, beam prediction) | `6g-ran/lib/scheduler`, `6g-ran/lib/du/du_high`, CSI report handling in `6g-ran/lib/mac` |
 | ISAC (sensing) | OFDM grid in `6g-ran/lib/phy/upper`, plus a new sensing NF in `6g-core/NFs` |
 | NTN | `6g-ran/configs/ntn_examples`, `6g-ran/lib/ntn` |
+| Network energy saving | Rel-18 cell DTX/DRX: `6g-ran/include/ocudu/ran/cell_dtx_drx_config.h`, example in `6g-ran/configs/cell_cfg_energy_saving_cell_dtx_drx.yml` |
 | Service-based core evolution / AI-native core | `6g-core/NFs/*` (each NF is a standalone Go module) |
 | Ambient IoT / new device types | NAS + registration in `6g-core/NFs/amf`, `6g-ue/srsue/src/stack/upper` |

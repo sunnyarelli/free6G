@@ -114,6 +114,10 @@ add_executable(slot_point_test slot_point_test.cpp)
 target_link_libraries(slot_point_test ocudu_support GTest::gtest ocudu_gtest_main)
 gtest_discover_tests(slot_point_test)
 
+add_executable(cell_dtx_drx_config_test cell_dtx_drx_config_test.cpp)
+target_link_libraries(cell_dtx_drx_config_test ocudu_ran GTest::gtest ocudu_gtest_main)
+gtest_discover_tests(cell_dtx_drx_config_test)
+
 add_executable(band_helper_test band_helper_test.cpp)
 target_link_libraries(band_helper_test ocudu_ran ocudulog GTest::gtest ocudu_gtest_main)
 target_include_directories(band_helper_test PRIVATE ${CMAKE_SOURCE_DIR})

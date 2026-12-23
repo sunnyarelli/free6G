@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
+# SPDX-License-Identifier: BSD-3-Clause-Open-MPI
+
+
+#   Rel-18 network energy saving with a cell DTX/DRX pattern (TS 38.321, Section 5.34). Add it to a gNB
+#   configuration with an extra -c argument.
+#
+#   UEs that report nes-CellDTX-DRX-r18 for the cell band receive cellDTX-DRX-Config-r18 and are only
+#   scheduled inside the Active Period: here 8 ms out of every 40 ms. SSB, SIBs, paging and random access are
+#   not affected, and UEs without the capability keep being scheduled in every slot.
+
+cell_cfg:
+  cell_dtx_drx:
+    type: dtx_drx           # dtx, drx or dtx_drx.
+    cycle: 40               # ms. 0 disables the pattern.
+    start_offset: 0         # ms, within the cycle.
+    on_duration: 8          # ms. Use on_duration_sub_ms (1/32 ms units) for an Active Period below 1 ms.
+    slot_offset: 0          # 1/32 ms.
+    activated: true

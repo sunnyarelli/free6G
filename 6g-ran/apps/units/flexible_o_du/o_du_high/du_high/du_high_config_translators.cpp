@@ -957,6 +957,18 @@ std::vector<odu::du_cell_config> ocudu::generate_du_cell_config(const du_high_un
     out_cell.ran.init_bwp.rach.cfra_enabled   = base_cell.prach_cfg.cfra_enabled;
     out_cell.ran.init_bwp.paging.edrx_enabled = base_cell.paging_cfg.edrx_enabled;
     out_cell.ran.init_bwp.rlm.type            = base_cell.rlm_cfg.resource_type;
+    // Cell DTX/DRX network energy saving.
+    if (base_cell.cell_dtx_drx_cfg.cycle != 0) {
+      const du_high_unit_cell_dtx_drx_config& nes = base_cell.cell_dtx_drx_cfg;
+      cell_dtx_drx_config&                    out = out_cell.ran.cell_dtx_drx.emplace();
+      out.type                                    = nes.type;
+      out.cycle                                   = std::chrono::milliseconds{nes.cycle};
+      out.start_offset                            = std::chrono::milliseconds{nes.start_offset};
+      out.on_duration = nes.on_duration_sub_ms != 0 ? cell_dtx_drx_duration{nes.on_duration_sub_ms}
+                                                    : cell_dtx_drx_duration{std::chrono::milliseconds{nes.on_duration}};
+      out.slot_offset = cell_dtx_drx_duration{nes.slot_offset};
+      out.activated   = nes.activated;
+    }
     // NTN. Only a NTN serving cell gets ran.ntn_params; a TN-band cell that only reports NTN neighbor
     // cells in SIB19 must not be treated as NTN downstream (e.g. for MAC HARQ buffer sizing).
     if (base_cell.ntn_cfg.has_value() and base_cell.ntn_cfg->serving.has_value()) {

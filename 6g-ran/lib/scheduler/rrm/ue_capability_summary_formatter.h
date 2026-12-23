@@ -51,6 +51,12 @@ struct formatter<ocudu::ue_capability_summary::supported_band> {
     } else {
       helper.format_always(ctx, "type2_codebook=na");
     }
+    if (params.nes_cell_dtx_drx.has_value()) {
+      static constexpr const char* names[] = {"dtx", "drx", "dtx_drx"};
+      helper.format_always(ctx, "nes_cell_dtx_drx={}", names[static_cast<unsigned>(*params.nes_cell_dtx_drx)]);
+    } else {
+      helper.format_always(ctx, "nes_cell_dtx_drx=na");
+    }
     return ctx.out();
   }
 };

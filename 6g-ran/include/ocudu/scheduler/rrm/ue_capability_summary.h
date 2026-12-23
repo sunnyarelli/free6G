@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "ocudu/ran/cell_dtx_drx_config.h"
 #include "ocudu/ran/meas_gap_config.h"
 #include "ocudu/ran/nr_band.h"
 #include "ocudu/ran/pusch/tx_scheme_configuration.h"
@@ -96,6 +97,21 @@ struct ue_capability_summary {
     bool pucch_repeat_f0_2_r17_supported = false;
     /// Type-II codebook parameters. It is empty if the UE does not support the Type-II codebook for CSI reporting.
     std::optional<type2_codebook_params> type2_codebook;
+    /// \brief Cell DTX/DRX support for network energy saving. Empty if the UE supports neither.
+    ///
+    /// It is given by field \e nes-CellDTX-DRX-r18 in Information Element \e BandNR, with value \e both mapped to
+    /// \c cell_dtx_drx_type::dtx_drx.
+    std::optional<cell_dtx_drx_type> nes_cell_dtx_drx;
+
+    /// Whether the UE can be configured with a cell DTX/DRX pattern of the given type in this band.
+    bool supports_cell_dtx_drx(cell_dtx_drx_type cfg_type) const
+    {
+      if (not nes_cell_dtx_drx.has_value()) {
+        return false;
+      }
+      const cell_dtx_drx_type supported = nes_cell_dtx_drx.value();
+      return supported == cell_dtx_drx_type::dtx_drx or supported == cfg_type;
+    }
 
     /// Equality operator.
     bool operator==(const supported_band& other) const
@@ -111,7 +127,7 @@ struct ue_capability_summary {
              (max_pdsch_tdra_rep_number == other.max_pdsch_tdra_rep_number) &&
              (pusch_rep_type_a_avail_slot_supported == other.pusch_rep_type_a_avail_slot_supported) &&
              (pucch_repeat_f0_2_r17_supported == other.pucch_repeat_f0_2_r17_supported) &&
-             (type2_codebook == other.type2_codebook);
+             (type2_codebook == other.type2_codebook) && (nes_cell_dtx_drx == other.nes_cell_dtx_drx);
     }
   };
 

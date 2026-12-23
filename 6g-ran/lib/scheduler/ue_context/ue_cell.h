@@ -129,7 +129,29 @@ public:
   bool is_pdcch_enabled(slot_point dl_slot) const
   {
     return active and cfg().is_dl_enabled(dl_slot) and shared_ctx.drx_ctrl.is_pdcch_enabled() and
-           (cell_cfg.ntn_cs_koffset == 0 or shared_ctx.koffset_tracker.is_known_at(dl_slot));
+           (cell_cfg.ntn_cs_koffset == 0 or shared_ctx.koffset_tracker.is_known_at(dl_slot)) and
+           is_in_cell_dtx_active_period(dl_slot);
+  }
+  /// \brief Whether cell DTX lets the cell transmit to this UE in the provided DL slot.
+  ///
+  /// With cell DTX activated, the UE need not monitor PDCCH outside the Active Period (TS 38.321, Section 5.34.2), and
+  /// the cell keeps UE-specific downlink inside it to save energy. UEs in fallback mode are exempt, since they may not
+  /// have applied the configuration yet.
+  bool is_in_cell_dtx_active_period(slot_point dl_slot) const
+  {
+    const cell_dtx_drx_config* cell_dtx = cfg().cell_dtx_drx_cfg();
+    return cell_dtx == nullptr or not cell_dtx->activated or not cell_dtx_drx_helper::is_dtx_configured(*cell_dtx) or
+           is_in_fallback_mode() or cell_dtx_drx_helper::is_in_active_period(*cell_dtx, dl_slot);
+  }
+  /// \brief Whether cell DRX lets this UE transmit in the provided UL slot.
+  ///
+  /// With cell DRX activated, the UE sends no SR, configured grant PUSCH or CSI on PUCCH outside the Active Period
+  /// (TS 38.321, Section 5.34.3), and the cell keeps the remaining UE uplink inside it so that it can stop receiving.
+  bool is_in_cell_drx_active_period(slot_point ul_slot) const
+  {
+    const cell_dtx_drx_config* cell_drx = cfg().cell_dtx_drx_cfg();
+    return cell_drx == nullptr or not cell_drx->activated or not cell_dtx_drx_helper::is_drx_configured(*cell_drx) or
+           is_in_fallback_mode() or cell_dtx_drx_helper::is_in_active_period(*cell_drx, ul_slot);
   }
   /// \brief Determines whether UL allocations are possible in the provided slot.
   ///
@@ -137,7 +159,8 @@ public:
   /// the same way \c is_pdcch_enabled combines the DL timeline with the DRX active time.
   bool is_ul_enabled(slot_point ul_slot) const
   {
-    return cfg().is_ul_enabled(ul_slot, shared_ctx.ta_report_tracker.last_reported_ul_ta());
+    return cfg().is_ul_enabled(ul_slot, shared_ctx.ta_report_tracker.last_reported_ul_ta()) and
+           is_in_cell_drx_active_period(ul_slot);
   }
 
   /// \brief Returns the Koffset in slots of the UE, as per TS 38.213, Section 4.2.
@@ -169,7 +192,9 @@ public:
   bool is_pdsch_enabled(slot_point pdcch_slot, slot_point pdsch_slot) const
   {
     // Verify that the DL is activated for the chosen slots (e.g. they are not UL slots in TDD or there is no measGap).
-    return is_pdcch_enabled(pdcch_slot) and (pdcch_slot == pdsch_slot or cfg().is_dl_enabled(pdsch_slot)) and
+    return is_pdcch_enabled(pdcch_slot) and
+           (pdcch_slot == pdsch_slot or
+            (cfg().is_dl_enabled(pdsch_slot) and is_in_cell_dtx_active_period(pdsch_slot))) and
            // Verify only one PDSCH exists for the same RNTI in the same slot, and that the PDSCHs are in the same order
            // as PDCCHs. [TS 38.214, 5.1] "For any HARQ process ID(s) in a given scheduled cell, the UE is not expected
            // to receive a PDSCH that overlaps in time with another PDSCH". [TS 38.214, 5.1] "For any two HARQ process

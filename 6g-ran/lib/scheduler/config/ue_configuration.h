@@ -179,6 +179,12 @@ public:
   /// own. Callers holding a \c ue_cell should use \c ue_cell::is_ul_enabled, which supplies it.
   bool is_ul_enabled(slot_point ul_slot, std::optional<std::chrono::microseconds> reported_ul_ta) const;
 
+  /// Cell DTX/DRX pattern the UE was configured with, or nullptr if none.
+  const cell_dtx_drx_config* cell_dtx_drx_cfg() const
+  {
+    return cell_ded->cell_dtx_drx.has_value() ? &*cell_ded->cell_dtx_drx : nullptr;
+  }
+
   /// Get CSI-MeasConfig for the UE.
   const csi_meas_config* csi_meas_cfg() const
   {

@@ -349,3 +349,119 @@ TEST_F(ue_configuration_test, search_spaces_pdcch_candidate_lists_does_not_surpa
     ASSERT_LE(pdcch_candidates_count, max_candidates);
   }
 }
+
+class ue_cell_dtx_drx_test : public ue_configuration_test
+{
+protected:
+  ue_cell_dtx_drx_test() { add_cell(); }
+
+  /// 4 ms Active Period every 20 ms, starting in subframe 3.
+  static cell_dtx_drx_config make_pattern(cell_dtx_drx_type type)
+  {
+    cell_dtx_drx_config cfg;
+    cfg.type         = type;
+    cfg.cycle        = std::chrono::milliseconds{20};
+    cfg.start_offset = std::chrono::milliseconds{3};
+    cfg.on_duration  = std::chrono::milliseconds{4};
+    return cfg;
+  }
+
+  /// Creates a UE with the given index, optionally configured with a cell DTX/DRX pattern.
+  ue& create_ue(unsigned index, std::optional<cell_dtx_drx_config> pattern, bool starts_in_fallback = false)
+  {
+    sched_ue_creation_request_message req = ue_create_msg;
+    req.ue_index                          = to_du_ue_index(index);
+    req.crnti                             = to_rnti(0x4601 + index);
+    req.starts_in_fallback                = starts_in_fallback;
+
+    (*req.cfg.cells)[0].ded->serv_cell_cfg.cell_dtx_drx = pattern;
+    return add_ue(req);
+  }
+
+  /// Slots of four full cycles, so that every phase of the pattern is visited.
+  std::vector<slot_point> test_slots() const
+  {
+    const subcarrier_spacing scs = msg.ran.dl_cfg_common.init_dl_bwp.generic_params.scs;
+    std::vector<slot_point>  slots;
+    for (unsigned i = 0, e = 80 * get_nof_slots_per_subframe(scs); i != e; ++i) {
+      slots.push_back(slot_point{scs, 0} + i);
+    }
+    return slots;
+  }
+};
+
+TEST_F(ue_cell_dtx_drx_test, ue_with_cell_dtx_drx_is_only_scheduled_in_the_active_period)
+{
+  const cell_dtx_drx_config pattern = make_pattern(cell_dtx_drx_type::dtx_drx);
+  const ue_cell&            ref     = create_ue(0, std::nullopt).get_pcell();
+  const ue_cell&            nes     = create_ue(1, pattern).get_pcell();
+  ASSERT_NE(nes.cfg().cell_dtx_drx_cfg(), nullptr);
+  ASSERT_EQ(ref.cfg().cell_dtx_drx_cfg(), nullptr);
+
+  unsigned nof_gated_dl = 0;
+  unsigned nof_gated_ul = 0;
+  for (slot_point sl : test_slots()) {
+    const bool active = cell_dtx_drx_helper::is_in_active_period(pattern, sl);
+    ASSERT_EQ(nes.is_pdcch_enabled(sl), ref.is_pdcch_enabled(sl) and active)
+        << "sfn=" << sl.sfn() << " slot=" << sl.slot_index();
+    ASSERT_EQ(nes.is_ul_enabled(sl), ref.is_ul_enabled(sl) and active)
+        << "sfn=" << sl.sfn() << " slot=" << sl.slot_index();
+    nof_gated_dl += ref.is_pdcch_enabled(sl) and not active;
+    nof_gated_ul += ref.is_ul_enabled(sl) and not active;
+  }
+  ASSERT_GT(nof_gated_dl, 0U);
+  ASSERT_GT(nof_gated_ul, 0U);
+}
+
+TEST_F(ue_cell_dtx_drx_test, cell_dtx_only_leaves_the_uplink_untouched)
+{
+  const cell_dtx_drx_config pattern = make_pattern(cell_dtx_drx_type::dtx);
+  const ue_cell&            ref     = create_ue(0, std::nullopt).get_pcell();
+  const ue_cell&            nes     = create_ue(1, pattern).get_pcell();
+
+  for (slot_point sl : test_slots()) {
+    const bool active = cell_dtx_drx_helper::is_in_active_period(pattern, sl);
+    ASSERT_EQ(nes.is_pdcch_enabled(sl), ref.is_pdcch_enabled(sl) and active)
+        << "sfn=" << sl.sfn() << " slot=" << sl.slot_index();
+    ASSERT_EQ(nes.is_ul_enabled(sl), ref.is_ul_enabled(sl)) << "sfn=" << sl.sfn() << " slot=" << sl.slot_index();
+  }
+}
+
+TEST_F(ue_cell_dtx_drx_test, cell_drx_only_leaves_the_downlink_untouched)
+{
+  const cell_dtx_drx_config pattern = make_pattern(cell_dtx_drx_type::drx);
+  const ue_cell&            ref     = create_ue(0, std::nullopt).get_pcell();
+  const ue_cell&            nes     = create_ue(1, pattern).get_pcell();
+
+  for (slot_point sl : test_slots()) {
+    const bool active = cell_dtx_drx_helper::is_in_active_period(pattern, sl);
+    ASSERT_EQ(nes.is_pdcch_enabled(sl), ref.is_pdcch_enabled(sl)) << "sfn=" << sl.sfn() << " slot=" << sl.slot_index();
+    ASSERT_EQ(nes.is_ul_enabled(sl), ref.is_ul_enabled(sl) and active)
+        << "sfn=" << sl.sfn() << " slot=" << sl.slot_index();
+  }
+}
+
+TEST_F(ue_cell_dtx_drx_test, deactivated_pattern_does_not_gate_scheduling)
+{
+  cell_dtx_drx_config pattern = make_pattern(cell_dtx_drx_type::dtx_drx);
+  pattern.activated           = false;
+  const ue_cell& ref          = create_ue(0, std::nullopt).get_pcell();
+  const ue_cell& nes          = create_ue(1, pattern).get_pcell();
+
+  for (slot_point sl : test_slots()) {
+    ASSERT_EQ(nes.is_pdcch_enabled(sl), ref.is_pdcch_enabled(sl)) << "sfn=" << sl.sfn() << " slot=" << sl.slot_index();
+    ASSERT_EQ(nes.is_ul_enabled(sl), ref.is_ul_enabled(sl)) << "sfn=" << sl.sfn() << " slot=" << sl.slot_index();
+  }
+}
+
+TEST_F(ue_cell_dtx_drx_test, ue_in_fallback_mode_is_not_gated)
+{
+  const ue_cell& ref = create_ue(0, std::nullopt, true).get_pcell();
+  const ue_cell& nes = create_ue(1, make_pattern(cell_dtx_drx_type::dtx_drx), true).get_pcell();
+  ASSERT_TRUE(nes.is_in_fallback_mode());
+
+  for (slot_point sl : test_slots()) {
+    ASSERT_EQ(nes.is_pdcch_enabled(sl), ref.is_pdcch_enabled(sl)) << "sfn=" << sl.sfn() << " slot=" << sl.slot_index();
+    ASSERT_EQ(nes.is_ul_enabled(sl), ref.is_ul_enabled(sl)) << "sfn=" << sl.sfn() << " slot=" << sl.slot_index();
+  }
+}

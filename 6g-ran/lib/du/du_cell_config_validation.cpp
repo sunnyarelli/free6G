@@ -1190,6 +1190,20 @@ static check_outcome check_redcap_config(const du_cell_config& cell_cfg)
   return {};
 }
 
+static check_outcome check_cell_dtx_drx_config(const du_cell_config& cell_cfg)
+{
+  if (not cell_cfg.ran.cell_dtx_drx.has_value()) {
+    return {};
+  }
+  const cell_dtx_drx_config& pattern = *cell_cfg.ran.cell_dtx_drx;
+  HANDLE_ERROR(cell_dtx_drx_helper::validate(pattern));
+  // The uplink gating follows DL slot numbering. In an NTN cell the UE transmits tens of milliseconds ahead of it, so
+  // the uplink Active Period seen by the UE and by the cell would not line up.
+  CHECK_TRUE(not cell_dtx_drx_helper::is_drx_configured(pattern) or not cell_cfg.ran.ntn_params.has_value(),
+             "Cell DRX is not supported in NTN cells. Use cell DTX only");
+  return {};
+}
+
 check_outcome odu::is_du_cell_config_valid(const du_cell_config& cell_cfg)
 {
   CHECK_EQ_OR_BELOW(cell_cfg.ran.pci, MAX_PCI, "cell PCI");
@@ -1222,6 +1236,7 @@ check_outcome odu::is_du_cell_config_valid(const du_cell_config& cell_cfg)
   HANDLE_ERROR(check_tac_list(cell_cfg));
   HANDLE_ERROR(check_prs_config(cell_cfg));
   HANDLE_ERROR(check_periodic_resource_collisions(cell_cfg.ran));
+  HANDLE_ERROR(check_cell_dtx_drx_config(cell_cfg));
   if (cell_cfg.redcap.enabled) {
     HANDLE_ERROR(check_redcap_config(cell_cfg));
   }

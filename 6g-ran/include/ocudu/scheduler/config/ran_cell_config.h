@@ -7,6 +7,7 @@
 
 #include "ocudu/ntn/ntn_cell_params.h"
 #include "ocudu/ran/carrier_configuration.h"
+#include "ocudu/ran/cell_dtx_drx_config.h"
 #include "ocudu/ran/dmrs/dmrs.h"
 #include "ocudu/ran/n_ta_offset.h"
 #include "ocudu/ran/pci.h"
@@ -45,6 +46,11 @@ struct ran_cell_config {
   std::optional<ntn_cell_params> ntn_params;
   /// Cell time advance offset - parameter \f$N_{TA,offset}\f$ in TS38.211 Section 4.3.3.
   n_ta_offset ta_offset = n_ta_offset::n0;
+  /// \brief Rel-18 cell DTX/DRX pattern for network energy saving (TS 38.321, Section 5.34).
+  ///
+  /// When set, it is signalled to every UE that supports the configured type, and those UEs are only scheduled in the
+  /// Active Period. When empty, the cell transmits and receives continuously.
+  std::optional<cell_dtx_drx_config> cell_dtx_drx;
 };
 
 } // namespace ocudu

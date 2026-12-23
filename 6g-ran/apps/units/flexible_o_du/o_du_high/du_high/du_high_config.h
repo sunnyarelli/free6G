@@ -12,6 +12,7 @@
 #include "ocudu/ran/antenna_topology.h"
 #include "ocudu/ran/band_helper.h"
 #include "ocudu/ran/bs_channel_bandwidth.h"
+#include "ocudu/ran/cell_dtx_drx_config.h"
 #include "ocudu/ran/csi_report/csi_report_configuration.h"
 #include "ocudu/ran/direct_current_offset.h"
 #include "ocudu/ran/gnb_du_id.h"
@@ -136,6 +137,24 @@ struct du_high_unit_drx_config {
   unsigned retx_timer_ul = 0;
   /// drx-LongCycle in milliseconds, as per TS 38.331. The value 0 is used for disabling DRX.
   unsigned long_cycle = 0;
+};
+
+/// Cell DTX/DRX network energy saving configuration (Rel-18, TS 38.321, Section 5.34).
+struct du_high_unit_cell_dtx_drx_config {
+  /// cellDTX-DRX-ConfigType: cell DTX, cell DRX or both.
+  cell_dtx_drx_type type = cell_dtx_drx_type::dtx_drx;
+  /// Cycle in milliseconds, as per cellDTX-DRX-CycleStartOffset in TS 38.331. The value 0 disables the pattern.
+  unsigned cycle = 0;
+  /// Start offset of the cycle in milliseconds.
+  unsigned start_offset = 0;
+  /// cellDTX-DRX-onDurationTimer in milliseconds. Ignored when \c on_duration_sub_ms is set.
+  unsigned on_duration = 8;
+  /// Sub-millisecond cellDTX-DRX-onDurationTimer in units of 1/32 ms. The value 0 selects \c on_duration instead.
+  unsigned on_duration_sub_ms = 0;
+  /// cellDTX-DRX-SlotOffset in units of 1/32 ms.
+  unsigned slot_offset = 0;
+  /// cellDTX-DRX-ActivationStatus signalled to the UEs.
+  bool activated = true;
 };
 
 /// \brief Beam that the reference signals of a cell can be transmitted on.
@@ -1483,6 +1502,8 @@ struct du_high_unit_base_cell_config {
   du_high_unit_ta_sched_control_config ta_cfg;
   /// DRX configuration used when cell corresponds to PCell.
   du_high_unit_drx_config drx_cfg;
+  /// Cell DTX/DRX network energy saving configuration.
+  du_high_unit_cell_dtx_drx_config cell_dtx_drx_cfg;
   /// Network slice configuration.
   std::vector<du_high_unit_cell_slice_config> slice_cfg;
   /// NTN configuration.

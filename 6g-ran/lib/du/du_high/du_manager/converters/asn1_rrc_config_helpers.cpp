@@ -3207,6 +3207,108 @@ static void calculate_pdsch_serving_cell_cfg_diff(asn1::rrc_nr::pdsch_serving_ce
   }
 }
 
+/// Builds \c CellDTX-DRX-Config-r18 (TS 38.331) from a validated cell DTX/DRX pattern.
+static cell_dtx_drx_cfg_r18_s make_asn1_cell_dtx_drx_config(const cell_dtx_drx_config& cfg)
+{
+  cell_dtx_drx_cfg_r18_s out;
+
+  const unsigned on_duration = cfg.on_duration.count();
+  if (on_duration < 32) {
+    out.cell_dtx_drx_on_dur_timer_r18.set_sub_milli_seconds() = on_duration;
+  } else if (not asn1::number_to_enum(out.cell_dtx_drx_on_dur_timer_r18.set_milli_seconds(), on_duration / 32)) {
+    report_fatal_error("Invalid cell DTX/DRX on-duration {}/32 ms", on_duration);
+  }
+
+  auto&          out_cycle = out.cell_dtx_drx_cycle_start_offset_r18;
+  const unsigned offset    = cfg.start_offset.count();
+  switch (cfg.cycle.count()) {
+    case 10:
+      out_cycle.set_ms10() = offset;
+      break;
+    case 20:
+      out_cycle.set_ms20() = offset;
+      break;
+    case 32:
+      out_cycle.set_ms32() = offset;
+      break;
+    case 40:
+      out_cycle.set_ms40() = offset;
+      break;
+    case 60:
+      out_cycle.set_ms60() = offset;
+      break;
+    case 64:
+      out_cycle.set_ms64() = offset;
+      break;
+    case 70:
+      out_cycle.set_ms70() = offset;
+      break;
+    case 80:
+      out_cycle.set_ms80() = offset;
+      break;
+    case 128:
+      out_cycle.set_ms128() = offset;
+      break;
+    case 160:
+      out_cycle.set_ms160() = offset;
+      break;
+    case 256:
+      out_cycle.set_ms256() = offset;
+      break;
+    case 320:
+      out_cycle.set_ms320() = offset;
+      break;
+    case 512:
+      out_cycle.set_ms512() = offset;
+      break;
+    case 640:
+      out_cycle.set_ms640() = offset;
+      break;
+    case 1024:
+      out_cycle.set_ms1024() = offset;
+      break;
+    case 1280:
+      out_cycle.set_ms1280() = offset;
+      break;
+    case 2048:
+      out_cycle.set_ms2048() = offset;
+      break;
+    case 2560:
+      out_cycle.set_ms2560() = offset;
+      break;
+    case 5120:
+      out_cycle.set_ms5120() = offset;
+      break;
+    case 10240:
+      out_cycle.set_ms10240() = offset;
+      break;
+    default:
+      report_fatal_error("Invalid cell DTX/DRX cycle {}ms", cfg.cycle.count());
+  }
+
+  out.cell_dtx_drx_slot_offset_r18 = cfg.slot_offset.count();
+
+  switch (cfg.type) {
+    case cell_dtx_drx_type::dtx:
+      out.cell_dtx_drx_cfg_type_r18 = cell_dtx_drx_cfg_r18_s::cell_dtx_drx_cfg_type_r18_opts::dtx;
+      break;
+    case cell_dtx_drx_type::drx:
+      out.cell_dtx_drx_cfg_type_r18 = cell_dtx_drx_cfg_r18_s::cell_dtx_drx_cfg_type_r18_opts::drx;
+      break;
+    case cell_dtx_drx_type::dtx_drx:
+      out.cell_dtx_drx_cfg_type_r18 = cell_dtx_drx_cfg_r18_s::cell_dtx_drx_cfg_type_r18_opts::dtxdrx;
+      break;
+  }
+
+  // Signalled in both cases so that the initial status does not depend on the UE default.
+  out.cell_dtx_drx_activation_status_r18_present = true;
+  out.cell_dtx_drx_activation_status_r18 =
+      cfg.activated ? cell_dtx_drx_cfg_r18_s::cell_dtx_drx_activation_status_r18_opts::activ
+                    : cell_dtx_drx_cfg_r18_s::cell_dtx_drx_activation_status_r18_opts::deactiv;
+
+  return out;
+}
+
 static bool calculate_serving_cell_config_diff(asn1::rrc_nr::serving_cell_cfg_s& out,
                                                const serving_cell_config&        src,
                                                const serving_cell_config&        dest)
@@ -3248,8 +3350,22 @@ static bool calculate_serving_cell_config_diff(asn1::rrc_nr::serving_cell_cfg_s&
   // TAG-ID.
   out.tag_id = dest.tag_id.value();
 
+  // cellDTX-DRX-Config-r18.
+  bool cell_dtx_drx_changed = false;
+  if (dest.cell_dtx_drx.has_value() and dest.cell_dtx_drx != src.cell_dtx_drx) {
+    out.ext = true;
+    out.cell_dtx_drx_cfg_r18.set_present();
+    out.cell_dtx_drx_cfg_r18->set_setup() = make_asn1_cell_dtx_drx_config(*dest.cell_dtx_drx);
+    cell_dtx_drx_changed                  = true;
+  } else if (src.cell_dtx_drx.has_value() and not dest.cell_dtx_drx.has_value()) {
+    out.ext = true;
+    out.cell_dtx_drx_cfg_r18.set_present();
+    out.cell_dtx_drx_cfg_r18->set_release();
+    cell_dtx_drx_changed = true;
+  }
+
   return out.init_dl_bwp_present || out.ul_cfg_present || out.pdsch_serving_cell_cfg_present ||
-         out.csi_meas_cfg_present;
+         out.csi_meas_cfg_present || cell_dtx_drx_changed;
 }
 
 static sched_request_to_add_mod_s make_asn1_rrc_scheduling_request(const scheduling_request_to_addmod& cfg)

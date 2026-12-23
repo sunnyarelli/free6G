@@ -137,6 +137,11 @@ struct scheduler_cell_metrics {
   unsigned nof_dl_slots = 0;
   /// Number of uplink slots (only full uplink slots counted for now).
   unsigned nof_ul_slots = 0;
+  /// \brief Number of slots in the Non-Active Period of the cell DTX/DRX pattern (TS 38.321, Section 5.34).
+  ///
+  /// UEs configured with the pattern get no UE-specific PDCCH (cell DTX) or uplink (cell DRX) in these slots. Zero when
+  /// the cell has no activated pattern.
+  unsigned nof_cell_dtx_drx_non_active_slots = 0;
   /// Total number of PRACH preambles detected.
   unsigned total_prach_preambles = 0;
   /// Number of detected PRACH preambles for 2-step RACH (MsgA). Subset of \c total_prach_preambles.

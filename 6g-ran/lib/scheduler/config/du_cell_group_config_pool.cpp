@@ -169,7 +169,8 @@ ue_cell_config_ptr du_cell_config_pool::update_ue(const sched_ue_cell_config& ue
     if (serv_cell_cfg.csi_meas_cfg.has_value()) {
       ret.csi_meas_cfg = serv_cell_cfg.csi_meas_cfg.value();
     }
-    ret.tag_id = serv_cell_cfg.tag_id;
+    ret.tag_id       = serv_cell_cfg.tag_id;
+    ret.cell_dtx_drx = serv_cell_cfg.cell_dtx_drx;
 
     add_bwp(
         ret,

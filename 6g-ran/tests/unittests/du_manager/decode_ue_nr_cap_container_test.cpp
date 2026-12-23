@@ -705,3 +705,78 @@ TEST(decode_ue_nr_cap_container_ntn_test, captured_ntn_ue_capabilities_are_repor
   ASSERT_EQ(band_caps.max_dl_harq_process_num, 32U);
   ASSERT_EQ(band_caps.max_ul_harq_process_num, 32U);
 }
+
+/// Packs a UE-NR-Capability container advertising band n78, optionally with nes-CellDTX-DRX-r18.
+static byte_buffer
+pack_ue_cap_with_cell_dtx_drx(std::optional<asn1::rrc_nr::band_nr_s::nes_cell_dtx_drx_r18_opts::options> nes)
+{
+  using namespace asn1::rrc_nr;
+
+  ue_nr_cap_s ue_cap;
+  ue_cap.access_stratum_release.value                    = access_stratum_release_opts::rel17;
+  ue_cap.pdcp_params.max_num_rohc_context_sessions.value = pdcp_params_s::max_num_rohc_context_sessions_opts::cs2;
+
+  band_nr_s band;
+  band.band_nr = 78;
+  if (nes.has_value()) {
+    band.ext                          = true;
+    band.nes_cell_dtx_drx_r18_present = true;
+    band.nes_cell_dtx_drx_r18.value   = *nes;
+  }
+  ue_cap.rf_params.supported_band_list_nr.push_back(band);
+
+  byte_buffer   buf;
+  asn1::bit_ref bref{buf};
+  report_fatal_error_if_not(ue_cap.pack(bref) == asn1::OCUDUASN_SUCCESS, "Failed to pack UE NR capabilities");
+  return buf;
+}
+
+TEST(decode_ue_nr_cap_container_cell_dtx_drx_test, each_nes_cell_dtx_drx_value_is_decoded)
+{
+  using nes_opts = asn1::rrc_nr::band_nr_s::nes_cell_dtx_drx_r18_opts;
+
+  const std::pair<nes_opts::options, cell_dtx_drx_type> cases[] = {{nes_opts::cell_dt_xonly, cell_dtx_drx_type::dtx},
+                                                                   {nes_opts::cell_dr_xonly, cell_dtx_drx_type::drx},
+                                                                   {nes_opts::both, cell_dtx_drx_type::dtx_drx}};
+  for (const auto& [asn1_value, expected_type] : cases) {
+    expected<ue_capability_summary, std::string> caps =
+        decode_ue_nr_cap_container(pack_ue_cap_with_cell_dtx_drx(asn1_value));
+    ASSERT_TRUE(caps.has_value()) << fmt::format("Failed to decode UE capabilities: {}", caps.error());
+    ASSERT_EQ(caps->bands.count(nr_band::n78), 1U);
+    const ue_capability_summary::supported_band& band = caps->bands.at(nr_band::n78);
+    ASSERT_TRUE(band.nes_cell_dtx_drx.has_value());
+    ASSERT_EQ(*band.nes_cell_dtx_drx, expected_type);
+  }
+}
+
+TEST(decode_ue_nr_cap_container_cell_dtx_drx_test, absent_capability_means_no_support)
+{
+  expected<ue_capability_summary, std::string> caps = decode_ue_nr_cap_container(pack_ue_cap_with_cell_dtx_drx({}));
+  ASSERT_TRUE(caps.has_value()) << fmt::format("Failed to decode UE capabilities: {}", caps.error());
+  const ue_capability_summary::supported_band& band = caps->bands.at(nr_band::n78);
+  ASSERT_FALSE(band.nes_cell_dtx_drx.has_value());
+  ASSERT_FALSE(band.supports_cell_dtx_drx(cell_dtx_drx_type::dtx));
+  ASSERT_FALSE(band.supports_cell_dtx_drx(cell_dtx_drx_type::drx));
+  ASSERT_FALSE(band.supports_cell_dtx_drx(cell_dtx_drx_type::dtx_drx));
+}
+
+TEST(decode_ue_nr_cap_container_cell_dtx_drx_test, support_covers_only_the_declared_type)
+{
+  ue_capability_summary::supported_band band;
+
+  band.nes_cell_dtx_drx = cell_dtx_drx_type::dtx;
+  ASSERT_TRUE(band.supports_cell_dtx_drx(cell_dtx_drx_type::dtx));
+  ASSERT_FALSE(band.supports_cell_dtx_drx(cell_dtx_drx_type::drx));
+  ASSERT_FALSE(band.supports_cell_dtx_drx(cell_dtx_drx_type::dtx_drx));
+
+  band.nes_cell_dtx_drx = cell_dtx_drx_type::drx;
+  ASSERT_FALSE(band.supports_cell_dtx_drx(cell_dtx_drx_type::dtx));
+  ASSERT_TRUE(band.supports_cell_dtx_drx(cell_dtx_drx_type::drx));
+  ASSERT_FALSE(band.supports_cell_dtx_drx(cell_dtx_drx_type::dtx_drx));
+
+  // "both" covers every configuration type.
+  band.nes_cell_dtx_drx = cell_dtx_drx_type::dtx_drx;
+  ASSERT_TRUE(band.supports_cell_dtx_drx(cell_dtx_drx_type::dtx));
+  ASSERT_TRUE(band.supports_cell_dtx_drx(cell_dtx_drx_type::drx));
+  ASSERT_TRUE(band.supports_cell_dtx_drx(cell_dtx_drx_type::dtx_drx));
+}

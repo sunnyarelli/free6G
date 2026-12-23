@@ -763,6 +763,31 @@ static YAML::Node build_du_high_drx_section(const du_high_unit_drx_config& confi
   return node;
 }
 
+static YAML::Node build_du_high_cell_dtx_drx_section(const du_high_unit_cell_dtx_drx_config& config)
+{
+  YAML::Node node;
+
+  switch (config.type) {
+    case cell_dtx_drx_type::dtx:
+      node["type"] = "dtx";
+      break;
+    case cell_dtx_drx_type::drx:
+      node["type"] = "drx";
+      break;
+    case cell_dtx_drx_type::dtx_drx:
+      node["type"] = "dtx_drx";
+      break;
+  }
+  node["cycle"]              = config.cycle;
+  node["start_offset"]       = config.start_offset;
+  node["on_duration"]        = config.on_duration;
+  node["on_duration_sub_ms"] = config.on_duration_sub_ms;
+  node["slot_offset"]        = config.slot_offset;
+  node["activated"]          = config.activated;
+
+  return node;
+}
+
 static YAML::Node build_du_high_cg_section(const du_high_configured_grants& config)
 {
   YAML::Node node;
@@ -900,6 +925,9 @@ static YAML::Node build_cell_entry(const du_high_unit_base_cell_config& config)
   node["srs"] = build_du_high_srs_section(config.srs_cfg);
   if (config.drx_cfg.long_cycle != 0) {
     node["drx"] = build_du_high_drx_section(config.drx_cfg);
+  }
+  if (config.cell_dtx_drx_cfg.cycle != 0) {
+    node["cell_dtx_drx"] = build_du_high_cell_dtx_drx_section(config.cell_dtx_drx_cfg);
   }
   if (config.cg_cfg.periodicity_slots.has_value()) {
     node["cg"] = build_du_high_cg_section(config.cg_cfg);

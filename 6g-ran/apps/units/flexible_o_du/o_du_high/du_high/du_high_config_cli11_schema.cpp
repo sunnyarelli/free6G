@@ -12,6 +12,7 @@
 #include "ocudu/adt/format.h"
 #include "ocudu/adt/ranges/transform.h"
 #include "ocudu/ran/antenna_topology.h"
+#include "ocudu/ran/cell_dtx_drx_config.h"
 #include "ocudu/ran/csi_report/csi_report_configuration.h"
 #include "ocudu/ran/drx_config.h"
 #include "ocudu/ran/du_types.h"
@@ -993,6 +994,51 @@ static void configure_cli11_drx_args(CLI::App& app, du_high_unit_drx_config& drx
              "Duration in milliseconds between UE DRX long cycles. The value 0 is used to disable DRX")
       ->capture_default_str()
       ->check(CLI::IsMember(views::transform(drx_helper::valid_long_cycle_values(), to_uint)) | CLI::IsMember({0}));
+}
+
+static void configure_cli11_cell_dtx_drx_args(CLI::App& app, du_high_unit_cell_dtx_drx_config& params)
+{
+  auto to_uint = [](std::chrono::milliseconds msec) -> unsigned { return msec.count(); };
+
+  add_option_function<std::string>(
+      app,
+      "--type",
+      [&params](const std::string& value) {
+        if (value == "dtx") {
+          params.type = cell_dtx_drx_type::dtx;
+        } else if (value == "drx") {
+          params.type = cell_dtx_drx_type::drx;
+        } else {
+          params.type = cell_dtx_drx_type::dtx_drx;
+        }
+      },
+      "Parts of cell-level energy saving to configure: cell DTX (no UE-specific downlink outside the Active Period), "
+      "cell DRX (no UE uplink outside it) or both")
+      ->default_str("dtx_drx")
+      ->check(CLI::IsMember({"dtx", "drx", "dtx_drx"}, CLI::ignore_case));
+  add_option(app, "--cycle", params.cycle, "Cell DTX/DRX cycle in milliseconds. The value 0 disables cell DTX/DRX")
+      ->capture_default_str()
+      ->check(CLI::IsMember(views::transform(cell_dtx_drx_helper::valid_cycle_values(), to_uint)) | CLI::IsMember({0}));
+  add_option(app, "--start_offset", params.start_offset, "Subframe of the cycle where the Active Period starts")
+      ->capture_default_str()
+      ->range(0, 10239);
+  add_option(app, "--on_duration", params.on_duration, "Duration of the Active Period in milliseconds")
+      ->capture_default_str()
+      ->check(CLI::IsMember(views::transform(cell_dtx_drx_helper::valid_on_duration_ms_values(), to_uint)));
+  add_option(app,
+             "--on_duration_sub_ms",
+             params.on_duration_sub_ms,
+             "Sub-millisecond Active Period in units of 1/32 ms. When non-zero, it replaces on_duration")
+      ->capture_default_str()
+      ->range(0, 31);
+  add_option(app,
+             "--slot_offset",
+             params.slot_offset,
+             "Delay of the Active Period within its first subframe, in units of 1/32 ms")
+      ->capture_default_str()
+      ->range(0, 31);
+  add_option(app, "--activated", params.activated, "Activate cell DTX/DRX when the UE is configured")
+      ->capture_default_str();
 }
 
 static void configure_cli11_ul_common_args(CLI::App& app, du_high_unit_ul_common_config& ul_common_params)
@@ -2846,6 +2892,10 @@ static void configure_cli11_common_cell_args(CLI::App& app, du_high_unit_base_ce
 
   CLI::App* drx_subcmd = add_subcommand(app, "drx", "DRX parameters");
   configure_cli11_drx_args(*drx_subcmd, cell_params.drx_cfg);
+
+  CLI::App* cell_dtx_drx_subcmd =
+      add_subcommand(app, "cell_dtx_drx", "Cell DTX/DRX network energy saving parameters (Rel-18)");
+  configure_cli11_cell_dtx_drx_args(*cell_dtx_drx_subcmd, cell_params.cell_dtx_drx_cfg);
 
   // Slicing configuration.
   add_option_object_list<du_high_unit_cell_slice_config>(

@@ -1,0 +1,79 @@
+name: 6g-ran
+
+# Builds the gNB and runs the unit tests around Rel-18 cell DTX/DRX network energy saving.
+# A full 6g-ran build with every test takes hours on a hosted runner, so only the gnb binary and the
+# test targets that cover the changed code are built.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "6g-ran/**"
+      - ".github/workflows/ran.yml"
+  pull_request:
+    paths:
+      - "6g-ran/**"
+      - ".github/workflows/ran.yml"
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: 6g-ran
+    env:
+      TEST_TARGETS: >-
+        cell_dtx_drx_config_test
+        serving_cell_config_converter_test
+        du_ran_resource_manager_test
+        ue_scheduler_test
+        scheduler_metrics_handler_test
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install build dependencies
+        run: sudo docker/scripts/install_dependencies.sh build
+
+      - name: Install ccache
+        run: sudo apt-get install -y --no-install-recommends ccache
+
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-6g-ran-${{ github.sha }}
+          restore-keys: ccache-6g-ran-
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DBUILD_TESTING=ON \
+            -DENABLE_UHD=OFF \
+            -DENABLE_ZEROMQ=OFF \
+            -DENABLE_PLUGINS=OFF
+
+      - name: Build the tests
+        run: cmake --build build -j"$(nproc)" --target ${TEST_TARGETS}
+
+      # The binaries are run directly: ctest would also select placeholders for test targets that
+      # were not built.
+      - name: Run the tests
+        run: |
+          for t in ${TEST_TARGETS}; do
+            bin=$(find build/tests -type f -name "$t" -perm -u+x | head -n 1)
+            if [ -z "$bin" ]; then echo "::error::$t was not built"; exit 1; fi
+            echo "::group::$t"
+            "$bin" --gtest_brief=1
+            echo "::endgroup::"
+          done
+
+      - name: Build the gnb application
+        run: cmake --build build -j"$(nproc)" --target gnb
+
+      - name: Show compiler cache statistics
+        if: always()
+        run: ccache --show-stats
