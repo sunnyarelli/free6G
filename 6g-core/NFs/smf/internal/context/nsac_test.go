@@ -1,6 +1,7 @@
 package context
 
 import (
+	"math"
 	"sync"
 	"testing"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/free5gc/openapi/models"
 	"github.com/free5gc/smf/pkg/factory"
+	"github.com/free5gc/util/idgenerator"
 )
 
 func nsacTestContext(sst int32, sd string) *SMContext {
@@ -128,6 +130,9 @@ func TestNsacConcurrentAdmissionNeverExceedsMaximum(t *testing.T) {
 
 func TestRemoveSMContextReleasesNsacPlace(t *testing.T) {
 	resetNsac(t, &factory.NsacItem{SNssai: &models.Snssai{Sst: 1, Sd: "112233"}, MaxPduSessions: 1})
+	if TeidGenerator == nil { // normally created by InitSmfContext
+		TeidGenerator = idgenerator.NewGenerator(1, math.MaxUint32)
+	}
 	sm := NewSMContext("imsi-208930000000101", 7)
 	require.NotNil(t, sm)
 	sm.Smf_PDUSess_SmContextCreateData = &models.Smf_PDUSess_SmContextCreateData{
