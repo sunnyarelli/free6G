@@ -218,6 +218,19 @@ func (p *Processor) HandlePDUSessionSMContextCreate(
 		}
 	}
 
+	// Network slice admission control (TS 23.501 clause 5.15.11, TS 24.501 clause 6.4.1.4.2).
+	// Checked here because every failure from this point on releases the SM context, and
+	// with it the admitted place.
+	if !smf_context.NsacAdmit(smContext) {
+		count, limit, _ := smf_context.NsacStatus(smContext.SNssai)
+		smContext.Log.Warnf("NSAC: S-NSSAI[sst: %d, sd: %s] is at its maximum of %d PDU sessions (%d admitted)",
+			smContext.SNssai.Sst, smContext.SNssai.Sd, limit, count)
+		p.makeEstRejectResAndReleaseSMContext(c, smContext,
+			smf_context.Cause5GSMInsufficientResourcesForSpecificSlice,
+			&smf_errors.InsufficientResourceSlice)
+		return
+	}
+
 	if err := smContext.AllocUeIP(); err != nil {
 		smContext.SetState(smf_context.InActive)
 		smContext.Log.Errorf("PDUSessionSMContextCreate err: %v", err)

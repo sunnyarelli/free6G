@@ -110,6 +110,9 @@ type Configuration struct {
 	T3592                *TimerValue          `yaml:"t3592" valid:"required"`
 	NwInstFqdnEncoding   bool                 `yaml:"nwInstFqdnEncoding" valid:"type(bool),optional"`
 	RequestedUnit        int32                `yaml:"requestedUnit,omitempty" valid:"optional"`
+	// Network slice admission control (TS 23.501 clause 5.15.11): maximum number of
+	// PDU sessions per S-NSSAI. Slices that are not listed are not limited.
+	Nsac []*NsacItem `yaml:"nsac,omitempty" valid:"optional"`
 }
 
 type Logger struct {
@@ -194,6 +197,10 @@ func (c *Configuration) validate() (bool, error) {
 		}
 	}
 
+	if err := ValidateNsac(c.Nsac); err != nil {
+		return false, err
+	}
+
 	result, err := govalidator.ValidateStruct(c)
 	return result, appendInvalid(err)
 }
@@ -226,6 +233,48 @@ func (s *SnssaiInfoItem) Validate() (bool, error) {
 	}
 	result, err := govalidator.ValidateStruct(s)
 	return result, appendInvalid(err)
+}
+
+// NsacItem limits the number of PDU sessions of one S-NSSAI (network slice admission control).
+type NsacItem struct {
+	SNssai         *models.Snssai `yaml:"sNssai" valid:"required"`
+	MaxPduSessions uint32         `yaml:"maxPduSessions" valid:"optional"`
+}
+
+func (n *NsacItem) Validate() (bool, error) {
+	if n == nil || n.SNssai == nil {
+		return false, errors.New("sNssai is required")
+	}
+	if n.SNssai.Sst < 0 || n.SNssai.Sst > 255 {
+		return false, errors.New("Invalid sNssai.Sst: " + strconv.Itoa(int(n.SNssai.Sst)) +
+			", should be in range 0~255.")
+	}
+	if n.SNssai.Sd != "" && !govalidator.StringMatches(n.SNssai.Sd, "^[0-9A-Fa-f]{6}$") {
+		return false, errors.New("Invalid sNssai.Sd: " + n.SNssai.Sd +
+			", should be 3 bytes hex string and in range 000000~FFFFFF.")
+	}
+	if n.MaxPduSessions == 0 {
+		return false, errors.New("maxPduSessions must be at least 1")
+	}
+	return true, nil
+}
+
+// ValidateNsac checks every NSAC entry and that no S-NSSAI is listed twice
+// (SD compared case-insensitively).
+func ValidateNsac(items []*NsacItem) error {
+	seen := make(map[string]bool, len(items))
+	for index, item := range items {
+		if _, err := item.Validate(); err != nil {
+			return fmt.Errorf("invalid nsac[%d]: %w", index, err)
+		}
+		key := fmt.Sprintf("%d/%s", item.SNssai.Sst, strings.ToLower(item.SNssai.Sd))
+		if seen[key] {
+			return fmt.Errorf("invalid nsac[%d]: S-NSSAI[sst: %d, sd: %s] is listed more than once",
+				index, item.SNssai.Sst, item.SNssai.Sd)
+		}
+		seen[key] = true
+	}
+	return nil
 }
 
 type SnssaiDnnInfoItem struct {

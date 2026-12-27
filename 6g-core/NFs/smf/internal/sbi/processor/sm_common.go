@@ -7,6 +7,10 @@ import (
 func (p *Processor) RemoveSMContextFromAllNF(smContext *smf_context.SMContext, sendNotification bool) {
 	smContext.SetState(smf_context.InActive)
 
+	// Free the slice admission place now rather than when the context is finally removed,
+	// so a re-establishment right after a release is not refused (idempotent).
+	smf_context.NsacRelease(smContext)
+
 	// Release any charging session the caller has not closed yet, so no removal
 	// path can strand an open CDR on the CHF; ReleaseChargingSession is one-shot
 	// (BeginChargingRelease), so this stays idempotent with the success branches.

@@ -1,0 +1,30 @@
+name: 6g-core SMF
+
+on:
+  push:
+    branches: [main]
+    paths: ["6g-core/NFs/smf/**", ".github/workflows/core-smf.yml"]
+  pull_request:
+    paths: ["6g-core/NFs/smf/**", ".github/workflows/core-smf.yml"]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: 6g-core/NFs/smf
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: 6g-core/NFs/smf/go.mod
+          cache-dependency-path: 6g-core/NFs/smf/go.sum
+      - name: gofmt (slice admission control files)
+        run: |
+          out=$(gofmt -l internal/context/nsac.go internal/context/nsac_test.go pkg/factory/config.go \
+            pkg/factory/config_test.go pkg/errors/errors.go internal/sbi/processor/sm_common.go)
+          [ -z "$out" ] || { echo "not gofmt-formatted:"; echo "$out"; gofmt -d $out; exit 1; }
+      - name: Build
+        run: go build ./...
+      - name: Slice admission control and config tests
+        run: go test -race -count=1 -run 'Nsac|RemoveSMContext|SnssaiInfoItem' ./internal/context/ ./pkg/factory/

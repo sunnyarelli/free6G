@@ -216,3 +216,46 @@ func validConfigWithNupfEeApiRoot(nodeType, apiRoot string) *factory.Config {
 		Logger: &factory.Logger{Level: "info"},
 	}
 }
+
+func TestNsacItemValidate(t *testing.T) {
+	valid := []*factory.NsacItem{
+		{SNssai: &models.Snssai{Sst: 1, Sd: "010203"}, MaxPduSessions: 100},
+		{SNssai: &models.Snssai{Sst: 255}, MaxPduSessions: 1},
+	}
+	for _, item := range valid {
+		ok, err := item.Validate()
+		require.True(t, ok)
+		require.NoError(t, err)
+	}
+	require.NoError(t, factory.ValidateNsac(valid))
+	require.NoError(t, factory.ValidateNsac(nil))
+
+	invalid := map[string]*factory.NsacItem{
+		"missing S-NSSAI": {MaxPduSessions: 1},
+		"SST too large":   {SNssai: &models.Snssai{Sst: 256}, MaxPduSessions: 1},
+		"negative SST":    {SNssai: &models.Snssai{Sst: -1}, MaxPduSessions: 1},
+		"bad SD":          {SNssai: &models.Snssai{Sst: 1, Sd: "01020"}, MaxPduSessions: 1},
+		"zero maximum":    {SNssai: &models.Snssai{Sst: 1}},
+	}
+	for name, item := range invalid {
+		t.Run(name, func(t *testing.T) {
+			ok, err := item.Validate()
+			require.False(t, ok)
+			require.Error(t, err)
+			require.Error(t, factory.ValidateNsac([]*factory.NsacItem{item}))
+		})
+	}
+}
+
+func TestValidateNsacRejectsDuplicateSlices(t *testing.T) {
+	err := factory.ValidateNsac([]*factory.NsacItem{
+		{SNssai: &models.Snssai{Sst: 1, Sd: "abcdef"}, MaxPduSessions: 10},
+		{SNssai: &models.Snssai{Sst: 1, Sd: "ABCDEF"}, MaxPduSessions: 20},
+	})
+	require.ErrorContains(t, err, "listed more than once")
+	// Same SST with and without SD are different slices.
+	require.NoError(t, factory.ValidateNsac([]*factory.NsacItem{
+		{SNssai: &models.Snssai{Sst: 1, Sd: "abcdef"}, MaxPduSessions: 10},
+		{SNssai: &models.Snssai{Sst: 1}, MaxPduSessions: 20},
+	}))
+}

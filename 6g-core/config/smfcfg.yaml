@@ -121,6 +121,14 @@ configuration:
   urrPeriod: 30 # default usage report period in seconds
   urrThreshold: 500000 # default usage report threshold in bytes
   requestedUnit: 1000
+  # Network slice admission control (TS 23.501 clause 5.15.11), optional: maximum number of
+  # PDU sessions per S-NSSAI. Further establishments are rejected with 5GSM cause #69
+  # (insufficient resources for specific slice). Slices that are not listed are not limited.
+  # nsac:
+  #   - sNssai:
+  #       sst: 1
+  #       sd: 010203
+  #     maxPduSessions: 1000
 
 # Logging Configuration
 logger:

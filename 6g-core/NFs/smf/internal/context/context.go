@@ -236,6 +236,8 @@ func InitSmfContext(config *factory.Config) error {
 		smfContext.SnssaiInfos = append(smfContext.SnssaiInfos, &snssaiInfo)
 	}
 
+	ConfigureNsac(configuration.Nsac)
+
 	smfContext.ULCLSupport = configuration.ULCL
 
 	smfContext.SupportedPDUSessionType = "IPv4"

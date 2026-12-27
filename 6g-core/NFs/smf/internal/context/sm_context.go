@@ -175,6 +175,9 @@ type SMContext struct {
 	// bookkeeping exactly once; contexts rejected before subscribing never set
 	// it and never touch a sibling's slot.
 	SdmCounted bool
+	// Slice this PDU session is counted against by network slice admission control
+	// (nsac.go); nil when it is not counted. Guarded by the NSAC table's lock.
+	nsacSlice *nsacSlice
 
 	DNNInfo *SnssaiSmfDnnInfo
 
@@ -429,6 +432,8 @@ func RemoveSMContext(ref string) {
 	ReleaseTEID(smContext.LocalDLTeidForSplitPDUSession)
 
 	smContext.NrdcIndicator = false
+
+	NsacRelease(smContext)
 
 	smContextPool.Delete(ref)
 	// Identifier is the id NewSMContext stored the canonical reference under, so it is

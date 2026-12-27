@@ -40,6 +40,14 @@ var (
 		Cause:         "INSUFFICIENT_RESOURCES_SLICE_DNN",
 		InvalidParams: nil,
 	}
+	// TS 29.502 Table 6.1.7.3-1: the slice has reached its maximum number of PDU sessions.
+	InsufficientResourceSlice = models.Smf_PDUSess_ExtProblemDetails{
+		Title:         "Slice Resource insufficient",
+		Status:        http.StatusInternalServerError,
+		Detail:        "The request cannot be provided due to insufficient resources for the specific slice.",
+		Cause:         "INSUFFICIENT_RESOURCES_SLICE",
+		InvalidParams: nil,
+	}
 	SubscriptionDenied = models.Smf_PDUSess_ExtProblemDetails{
 		Title:  "Subscription Denied",
 		Status: http.StatusForbidden,
